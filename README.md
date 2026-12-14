@@ -79,6 +79,12 @@ Clone this repository and enter the `cli` directory by running:
     pip install --extra-index-url https://pypi.chia.net/simple/ chia-dev-tools==1.2.5
     pip install -r requirements.txt
     ```
+
+    If the CLI or tests later fail with `ModuleNotFoundError: No module named 'pkg_resources'` (a venv created without setuptools, e.g. with `uv venv`), install it:
+
+    ```bash
+    pip install "setuptools<81"
+    ```
     
 5. Compile EVM contracts
 
