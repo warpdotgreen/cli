@@ -10,7 +10,10 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-latest (now 26.04, glibc 2.43) the chiapos 2.0.3 wheel pulled in by
+    # chia-dev-tools==1.2.5 fails to import ("cannot enable executable stack"), and building
+    # it from source fails with CMake 4. Unpin once chia-dev-tools/chiapos are upgraded.
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Clean workspace
