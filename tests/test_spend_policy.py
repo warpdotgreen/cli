@@ -294,6 +294,14 @@ def _wrap_stamp_kwargs():
     )
 
 
+def _fail_missing_wrapped_cat_artifacts() -> None:
+    # Fail rather than skip: these are the WrappedCAT bytecode checks, and a
+    # green run without them has not tested them.
+    pytest.fail(
+        "WrappedCAT artifacts missing: run `npx hardhat compile` before pytest"
+    )
+
+
 def _wrap_views(locker_ph: bytes32):
     try:
         artifact = load_wrapped_cat_build_info()
@@ -541,7 +549,7 @@ class TestChiaCatWrap:
     def test_honest_cat_lock_with_change_accepts(self):
         views = _wrap_views(bytes32(b"\x00" * 32))
         if views is None:
-            pytest.skip("WrappedCAT artifacts missing")
+            _fail_missing_wrapped_cat_artifacts()
         asset_id = bytes32(b"\xab" * 32)
         bridging, locker, other = _build_lock(asset_id=asset_id, with_change=True)
         views["view_locker_puzzle_hash"] = locker.coin.puzzle_hash
@@ -562,7 +570,7 @@ class TestChiaCatWrap:
     def test_honest_xch_lock_accepts(self):
         views = _wrap_views(bytes32(b"\x00" * 32))
         if views is None:
-            pytest.skip("WrappedCAT artifacts missing")
+            _fail_missing_wrapped_cat_artifacts()
         bridging, locker, other = _build_lock(asset_id=None)
         views["view_locker_puzzle_hash"] = locker.coin.puzzle_hash
         result = validate_chia_cat_wrap(
@@ -600,7 +608,7 @@ class TestChiaCatWrap:
     def test_announcement_without_vault_create_rejects(self):
         views = _wrap_views(bytes32(b"\x00" * 32))
         if views is None:
-            pytest.skip("WrappedCAT artifacts missing")
+            _fail_missing_wrapped_cat_artifacts()
         bridging, locker, other = _build_lock(
             asset_id=None, empty_settlement_payments=True
         )
@@ -614,7 +622,7 @@ class TestChiaCatWrap:
     def test_vault_spent_in_same_list_still_accepts(self):
         views = _wrap_views(bytes32(b"\x00" * 32))
         if views is None:
-            pytest.skip("WrappedCAT artifacts missing")
+            _fail_missing_wrapped_cat_artifacts()
         bridging, locker, other = _build_lock(asset_id=None, spend_vault=True)
         views["view_locker_puzzle_hash"] = locker.coin.puzzle_hash
         result = validate_chia_cat_wrap(
@@ -681,7 +689,7 @@ class TestChiaCatWrap:
         try:
             code = load_wrapped_cat_artifact_bytecode()
         except FileNotFoundError:
-            pytest.skip("WrappedCAT artifacts missing")
+            _fail_missing_wrapped_cat_artifacts()
         bridging, locker, other = _build_lock(asset_id=None)
         result = validate_chia_cat_wrap(
             bridging,
@@ -700,7 +708,7 @@ class TestChiaCatWrap:
         try:
             load_wrapped_cat_artifact_bytecode()
         except FileNotFoundError:
-            pytest.skip("WrappedCAT artifacts missing")
+            _fail_missing_wrapped_cat_artifacts()
         bridging, locker, other = _build_lock(asset_id=None)
         result = validate_chia_cat_wrap(
             bridging,
