@@ -10,36 +10,120 @@ on:
   release:
     types: [created]
 
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/cli
+  # Pushing needs this repo's token: same-repo PRs, pushes and releases push; fork PRs only build.
+  PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+# Each architecture builds natively on its own GitHub-hosted runner (no QEMU emulation), pushes
+# an untagged image by digest, and the merge job publishes one multi-arch tag set over both.
 jobs:
-  publish_containers:
-    runs-on: ubuntu-latest
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
 
     steps:
     - name: Checkout
       uses: actions/checkout@v4
 
     - name: Login to registry
-      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+      if: env.PUSH == 'true'
       run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
 
     - name: Docker meta
       id: meta
       uses: docker/metadata-action@v5
       with:
-        images: ghcr.io/${{ github.repository_owner }}/cli
-        tags: |
-          type=ref,event=branch
-          type=ref,event=pr
-          type=match,pattern=v(.*),group=1
+        images: ${{ env.IMAGE }}
 
-    - name: Push to GHCR
+    - name: Build and push by digest
+      id: build
       uses: docker/build-push-action@v5
       with:
         context: .
         file: Dockerfile
-        push: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-        tags: ${{ steps.meta.outputs.tags }}
+        platforms: ${{ matrix.platform }}
+        cache-from: type=gha,scope=${{ matrix.arch }}
+        cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
         labels: ${{ steps.meta.outputs.labels }}
+        outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=${{ env.PUSH }}
+
+    - name: Export digest
+      if: env.PUSH == 'true'
+      run: |
+        mkdir -p /tmp/digests
+        digest="${{ steps.build.outputs.digest }}"
+        touch "/tmp/digests/${digest#sha256:}"
+
+    - name: Upload digest
+      if: env.PUSH == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: digests-${{ matrix.arch }}
+        path: /tmp/digests/*
+        if-no-files-found: error
+        retention-days: 1
+
+  merge:
+    name: Publish multi-arch tags
+    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+    - name: Download digests
+      uses: actions/download-artifact@v4
+      with:
+        path: /tmp/digests
+        pattern: digests-*
+        merge-multiple: true
+
+    - name: Login to registry
+      run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Docker meta
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.IMAGE }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha
+          type=match,pattern=v(.*),group=1
+
+    - name: Create manifest list and push
+      working-directory: /tmp/digests
+      run: |
+        digests=(*)
+        if [ "${#digests[@]}" -ne 2 ]; then echo "expected 2 digests, got ${#digests[@]}"; exit 1; fi
+        mapfile -t tags < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+        args=()
+        for t in "${tags[@]}"; do args+=(-t "$t"); done
+        for d in "${digests[@]}"; do args+=("${IMAGE}@sha256:${d}"); done
+        docker buildx imagetools create "${args[@]}"
+
+    - name: Inspect image
+      run: docker buildx imagetools inspect "${IMAGE}:${{ steps.meta.outputs.version }}"
