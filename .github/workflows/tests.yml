@@ -45,9 +45,9 @@ jobs:
         pip install -r requirements.txt
 
     - name: Set up Node.js
-      uses: actions/setup-node@v2
+      uses: actions/setup-node@v4
       with:
-        node-version: '18'
+        node-version: '22'
 
     - name: Install npm dependencies
       run: npm install
@@ -66,12 +66,15 @@ jobs:
 
     - name: Check test coverage for Solidity contracts
       run: |
-        COVERAGE=$(npx hardhat coverage)
-        SECOND_PART=$(echo "$COVERAGE" | awk -F 'contracts/ |' '{print $2}')
-        PARTS=$(echo "$SECOND_PART" | cut -d '|' -f 2-5)
-        if [ "$(echo "$PARTS" | tr -d '[:space:]')" = "100|100|100|100" ]; then
-            echo "Test coverage is 100% for the contracts/*.sol"
-        else
+        COVERAGE=$(npx hardhat test --coverage)
+        echo "$COVERAGE"
+        ROWS=$(echo "$COVERAGE" | grep -E '^║ contracts/[^/]+\.sol ')
+        if [ -z "$ROWS" ]; then
+            echo "No contract coverage rows found"
+            exit 1
+        fi
+        if echo "$ROWS" | grep -vE '100\.00[[:space:]]*│[[:space:]]*100\.00'; then
             echo "Test coverage is less than 100% for contracts/*.sol"
             exit 1
         fi
+        echo "Test coverage is 100% for the contracts/*.sol"
