@@ -1,13 +1,14 @@
 import { expect } from "chai";
-import { ethers, config } from "hardhat";
-import { Portal, PortalMessageReceiverMock } from "../typechain-types";
-import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
+import { network } from "hardhat";
+import type { Portal, PortalMessageReceiverMock } from "../typechain-types/index.js";
+import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/types";
 import {
   signTypedData,
   SignTypedDataVersion,
-  TypedMessage,
 } from "@metamask/eth-sig-util";
-import { HardhatNetworkHDAccountsConfig } from "hardhat/types";
+import type { TypedMessage } from "@metamask/eth-sig-util";
+
+const { ethers } = await network.create();
 
 export async function getSig(
     portal: Portal,
@@ -70,13 +71,13 @@ export async function getSig(
 }
 
 export function getPrivateKeys(limit: number): string[] {
-    const accounts = config.networks.hardhat.accounts as HardhatNetworkHDAccountsConfig;
-    const mnemonic = accounts.mnemonic;
+    const mnemonic = "test test test test test test test test test test test junk";
+    const path = "m/44'/60'/0'/0";
 
     let pks: string[] = [];
     for(let i = 0; i < limit; i++) {
         const wallet = ethers.HDNodeWallet.fromMnemonic(
-            ethers.Mnemonic.fromPhrase(mnemonic), `${accounts.path}/${i}`);
+            ethers.Mnemonic.fromPhrase(mnemonic), `${path}/${i}`);
         pks.push(wallet.privateKey);
     }
 
@@ -297,7 +298,7 @@ describe("Portal", function () {
             const amount = ethers.parseEther("0.01");
             await owner.sendTransaction({ to: portal.target, value: amount });
             await expect(portal.connect(owner).rescueEther([signer1.address], [amount]))
-                .to.changeEtherBalances([portal, signer1], [-amount, amount]);
+                .to.changeEtherBalances(ethers, [portal, signer1], [-amount, amount]);
         });
 
         it("Should allow withdrawal to multiple addresses", async function () {
@@ -308,7 +309,7 @@ describe("Portal", function () {
             await expect(portal.connect(owner).rescueEther(
                 [signer1.address, signer2.address, signer3.address],
                 [amount1, amount2, amount3])
-            ).to.changeEtherBalances(
+            ).to.changeEtherBalances(ethers,
                 [portal, signer1, signer2, signer3],
                 [-messageToll, amount1, amount2, amount3]
             );
@@ -334,7 +335,7 @@ describe("Portal", function () {
             const amount = ethers.parseEther("0.01");
             await portal.connect(owner).sendMessage(xchChain, puzzleHash, message, { value: messageToll });
             await expect(portal.connect(owner).rescueAsset(erc20.target, [signer1.address], [amount]))
-                .to.changeTokenBalances(erc20, [portal, signer1], [-amount, amount]);
+                .to.changeTokenBalances(ethers, erc20, [portal, signer1], [-amount, amount]);
         });
 
         it("Should allow withdrawal to multiple addresses", async function () {
@@ -346,7 +347,7 @@ describe("Portal", function () {
                 erc20.target,
                 [signer1.address, signer2.address, signer3.address],
                 [amount1, amount2, amount3])
-            ).to.changeTokenBalances(
+            ).to.changeTokenBalances(ethers,
                 erc20,
                 [portal, signer1, signer2, signer3],
                 [-messageToll, amount1, amount2, amount3]

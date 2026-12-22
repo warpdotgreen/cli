@@ -104,7 +104,7 @@ The repository includes several tests. To run tests:
 npx hardhat test
 ```
 
-To check contract test coverage: `npx hardhat coverage`.
+To check contract test coverage: `npx hardhat test --coverage`.
 
 ## License
 

@@ -1,8 +1,10 @@
 import { expect } from "chai";
-import { ethers } from "hardhat";
-import { ERC20Mock, Portal, WETHMock, MilliETH, ERC20Bridge } from "../typechain-types";
-import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
+import { network } from "hardhat";
+import type { ERC20Mock, Portal, WETHMock, MilliETH, ERC20Bridge } from "../typechain-types/index.js";
+import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/types";
 import { getPrivateKeys, getSig } from "./Portal";
+
+const { ethers } = await network.create();
 
 const wethTokens = [
   { name: "WETHMock", decimals: 18n, wethToEthRatio: 1n,  type: "WETHMock" },
@@ -131,7 +133,7 @@ wethTokens.forEach(wethToken => {
 
                 // https://hardhat.org/hardhat-runner/plugins/nomicfoundation-hardhat-chai-matchers#chaining-async-matchers
                 const tx = erc20Bridge.connect(user).bridgeToChia(mockERC20.target, receiver, chiaAmount, { value: messageToll });
-                await expect(tx).to.changeTokenBalances(
+                await expect(tx).to.changeTokenBalances(ethers,
                       mockERC20,
                       [user, erc20Bridge.target, portal.target],
                       [-chiaAmount * chiaToERC20AmountFactor, (chiaAmount - expectedTip) * chiaToERC20AmountFactor, expectedTip * chiaToERC20AmountFactor]
@@ -156,7 +158,7 @@ wethTokens.forEach(wethToken => {
 
                 await expect(
                   erc20Bridge.connect(user).bridgeToChia(mockERC20.target, receiver, amount, { value: messageToll })
-                ).to.be.reverted;
+                ).to.revert(ethers);
             });
 
             it("Should fail if greater message toll is given", async function () {
@@ -195,7 +197,7 @@ wethTokens.forEach(wethToken => {
 
                 await expect(
                   erc20Bridge.connect(user).bridgeToChia(mockERC20.target, receiver, mojoAmount, { value: messageToll })
-                ).to.changeTokenBalances(
+                ).to.changeTokenBalances(ethers,
                     mockERC20,
                     [user, erc20Bridge, portal],
                     [
@@ -244,7 +246,7 @@ wethTokens.forEach(wethToken => {
                     portal.receiveMessage(
                       nonce1, otherChain, burnPuzzleHash, erc20Bridge.target, message, sig
                   )
-                ).to.changeTokenBalances(
+                ).to.changeTokenBalances(ethers,
                   mockERC20,
                   [erc20Bridge, receiver, portal],
                   [-amount * chiaToERC20AmountFactor, amount * chiaToERC20AmountFactor - expectedTip, expectedTip]
@@ -277,7 +279,7 @@ wethTokens.forEach(wethToken => {
                     portal.receiveMessage(
                         nonce1, otherChain, burnPuzzleHash, erc20Bridge.target, message, sig
                     )
-                ).to.changeEtherBalances(
+                ).to.changeEtherBalances(ethers,
                     [weth, receiver, portal],
                     [
                         -wethAmount * wethToken.wethToEthRatio,
@@ -356,7 +358,7 @@ wethTokens.forEach(wethToken => {
                     await mockERC20.mint(erc20Bridge.target, totalAmountMojo * mojoToTokenFactor);
                     await expect(
                         await portal.receiveMessage(nonce1, otherChain, burnPuzzleHash, erc20Bridge.target, message, sig)
-                    ).to.changeTokenBalances(
+                    ).to.changeTokenBalances(ethers,
                         mockERC20,
                         [erc20Bridge.target, user.address, portal.target],
                         [
@@ -377,7 +379,7 @@ wethTokens.forEach(wethToken => {
                 let expectedTipInCAT = expectedCATs * tip / 10000n;
 
                 const tx = erc20Bridge.connect(user).bridgeEtherToChia(receiver, messageToll, { value: ethToSend + messageToll });
-                await expect(tx).to.changeTokenBalances(
+                await expect(tx).to.changeTokenBalances(ethers,
                     weth,
                     [erc20Bridge, portal],
                     [expectedCATs - expectedTipInCAT, expectedTipInCAT]
@@ -415,7 +417,7 @@ wethTokens.forEach(wethToken => {
                 const ethToSend = (expectedCATs + expectedTipInCATs) * mojoToWeth * wethToEth;
 
                 const tx = erc20Bridge.connect(user).bridgeEtherToChia(receiver, messageToll, { value: ethToSend + messageToll });
-                await expect(tx).to.changeTokenBalances(
+                await expect(tx).to.changeTokenBalances(ethers,
                     weth,
                     [erc20Bridge, portal],
                     [expectedCATs * mojoToWeth, expectedTipInCATs * mojoToWeth]
@@ -429,7 +431,7 @@ wethTokens.forEach(wethToken => {
                 
                 await expect(
                     erc20Bridge.connect(user).bridgeEtherToChia(receiver, messageToll, { value: ethToSend })
-                ).to.be.reverted;
+                ).to.revert(ethers);
             });
 
             it("Should revert if no ETH is sent", async function () {
@@ -437,7 +439,7 @@ wethTokens.forEach(wethToken => {
 
                 await expect(
                     erc20Bridge.connect(user).bridgeEtherToChia(receiver, messageToll)
-                ).to.be.reverted;
+                ).to.revert(ethers);
             });
 
             it("Should revert if maxMessageToll is too low", async function () {
@@ -502,7 +504,7 @@ wethTokens.forEach(wethToken => {
                 );
 
                 const tipAmount = amount * tip / 10000n;
-                await expect(tx).to.changeTokenBalances(
+                await expect(tx).to.changeTokenBalances(ethers,
                   mockERC20,
                   [owner, erc20Bridge, portal],
                   [-amount, amount - tipAmount, tipAmount]
@@ -530,7 +532,7 @@ wethTokens.forEach(wethToken => {
                         ownerSignature.v, ownerSignature.r, ownerSignature.s,
                         { value: messageToll }
                     )
-                ).to.be.reverted;
+                ).to.revert(ethers);
             });
 
             it("Should fail if greater message toll is given", async function () {

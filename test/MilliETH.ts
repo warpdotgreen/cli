@@ -1,6 +1,8 @@
 import { expect } from "chai";
-import { ethers } from "hardhat";
-import { MilliETH } from "../typechain-types";
+import { network } from "hardhat";
+import type { MilliETH } from "../typechain-types/index.js";
+
+const { ethers } = await network.create();
 
 describe("MilliETH", function () {
     let milliETH: MilliETH;
@@ -27,7 +29,7 @@ describe("MilliETH", function () {
             await expect(user.sendTransaction({
                 to: milliETH.target,
                 value: depositValue
-            })).to.changeEtherBalance(user, -depositValue);
+            })).to.changeEtherBalance(ethers, user, -depositValue);
 
             // 1000 milliETH for 1 ETH
             expect(await milliETH.balanceOf(user.address)).to.equal(ethers.parseUnits("3133.769", 3));
@@ -38,7 +40,7 @@ describe("MilliETH", function () {
             await expect(user.sendTransaction({
                 to: milliETH.target,
                 value: depositValue
-            })).to.changeEtherBalance(user, -depositValue);
+            })).to.changeEtherBalance(ethers, user, -depositValue);
 
             expect(await milliETH.balanceOf(user.address)).to.equal(ethers.parseUnits("0.001", 3));
         });
@@ -76,7 +78,7 @@ describe("MilliETH", function () {
             
             const initialBalance = await milliETH.balanceOf(user.address);
             await expect(() => milliETH.connect(user).withdraw(withdrawAmount))
-                .to.changeEtherBalance(user, ethers.parseEther("1"));
+                .to.changeEtherBalance(ethers, user, ethers.parseEther("1"));
 
             expect(await milliETH.balanceOf(user.address)).to.equal(initialBalance - withdrawAmount);
         });

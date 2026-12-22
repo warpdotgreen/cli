@@ -1,8 +1,10 @@
 import { expect } from "chai";
-import { ethers } from "hardhat";
-import { Portal, WrappedCAT } from "../typechain-types";
-import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
+import { network } from "hardhat";
+import type { Portal, WrappedCAT } from "../typechain-types/index.js";
+import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/types";
 import { getPrivateKeys, getSig } from "./Portal";
+
+const { ethers } = await network.create();
 
 const xchChain = "0x786368";
 const receiverPh = ethers.encodeBytes32String("receiver-puzzle-hash");
@@ -111,7 +113,7 @@ describe("WrappedCAT", function () {
                 portal.receiveMessage(
                     nonce1, otherChain, lockerPuzzleHash, wrappedCAT.target, message, sig
                 )
-            ).to.changeTokenBalances(
+            ).to.changeTokenBalances(ethers,
                 wrappedCAT,
                 [receiver, portal],
                 [amount * chiaToERC20AmountFactor - expectedTip, expectedTip]
@@ -220,7 +222,7 @@ describe("WrappedCAT", function () {
                 portal.receiveMessage(
                     nonce1, otherChain, lockerPuzzleHash, wrappedCAT.target, message, sig
                 )
-            ).to.changeTokenBalances(
+            ).to.changeTokenBalances(ethers,
                 wrappedCAT,
                 [receiver, portal],
                 [amount * chiaToERC20AmountFactor - expectedTip, expectedTip]
@@ -249,7 +251,7 @@ describe("WrappedCAT", function () {
                     ]
                 );
             
-            await expect(tx).to.changeTokenBalances(
+            await expect(tx).to.changeTokenBalances(ethers,
                 wrappedCAT,
                 [user, portal],
                 [-amountToBridgeBackMojo * chiaToERC20AmountFactor, expectedTipMojo * chiaToERC20AmountFactor]
@@ -278,7 +280,7 @@ describe("WrappedCAT", function () {
                     ]
                 );
 
-            await expect(tx).to.changeTokenBalances(
+            await expect(tx).to.changeTokenBalances(ethers,
                 wrappedCAT,
                 [user, portal],
                 [-amountToBridgeBackMojo * chiaToERC20AmountFactor, expectedTipMojo * chiaToERC20AmountFactor]

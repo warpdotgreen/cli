@@ -20,7 +20,7 @@ RUN pip install \
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-RUN curl -sL https://deb.nodesource.com/setup_18.x -o /tmp/nodesource_setup.sh
+RUN curl -sL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh
 RUN chmod +x /tmp/nodesource_setup.sh && /tmp/nodesource_setup.sh
 
 RUN apt-get install -y nodejs
